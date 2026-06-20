@@ -1,0 +1,109 @@
+package fizzbuzzcmd
+
+import (
+	"math"
+	"reflect"
+	"strconv"
+	"testing"
+
+	"github.com/Kuniwak/go-cli-template/cli"
+	"github.com/Kuniwak/go-cli-template/tools"
+	"github.com/google/go-cmp/cmp"
+)
+
+func TestNewParseOptionsFuncOK(t *testing.T) {
+	type testCase struct {
+		Args     []string
+		Expected *Options
+	}
+
+	testCases := map[string]testCase{
+		"-h (representative value)": {
+			Args:     []string{"-h"},
+			Expected: &Options{Common: tools.CommonOptionsHelp},
+		},
+		"--help (representative value)": {
+			Args:     []string{"--help"},
+			Expected: &Options{Common: tools.CommonOptionsHelp},
+		},
+		"-v (representative value)": {
+			Args:     []string{"-v"},
+			Expected: &Options{Common: tools.CommonOptionsVersion},
+		},
+		"--version (representative value)": {
+			Args:     []string{"--version"},
+			Expected: &Options{Common: tools.CommonOptionsVersion},
+		},
+		"positive integer (lower boundary value)": {
+			Args:     []string{"1"},
+			Expected: &Options{Common: tools.NewCommonOptionsDefault(), Number: 1},
+		},
+		"positive integer (representative value)": {
+			Args:     []string{"123"},
+			Expected: &Options{Common: tools.NewCommonOptionsDefault(), Number: 123},
+		},
+		"positive integer (upper boundary value)": {
+			Args:     []string{strconv.Itoa(math.MaxInt)},
+			Expected: &Options{Common: tools.NewCommonOptionsDefault(), Number: math.MaxInt},
+		},
+	}
+
+	for name, testCase := range testCases {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			parseOptions := NewParseOptionsFunc()
+			spy := cli.SpyProcInout()
+
+			// Act
+			opts, err := parseOptions(testCase.Args, spy.NewProcInout())
+			if err != nil {
+				t.Log(spy.Stderr.String())
+				t.Errorf("want nil, got %#v", err)
+			}
+
+			// Assert
+			if !reflect.DeepEqual(testCase.Expected, opts) {
+				t.Log(spy.Stderr.String())
+				t.Error(cmp.Diff(testCase.Expected, opts))
+			}
+		})
+	}
+}
+
+func TestNewParseOptionsFuncNG(t *testing.T) {
+	type testCase struct {
+		Args []string
+	}
+
+	testCases := map[string]testCase{
+		"too few arguments (representative value)": {
+			Args: []string{},
+		},
+		"too many arguments (representative value)": {
+			Args: []string{"123", "456"},
+		},
+		"not a number (boundary value)": {
+			Args: []string{""},
+		},
+		"not a number (representative value)": {
+			Args: []string{"X"},
+		},
+	}
+
+	for name, testCase := range testCases {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			parseOptions := NewParseOptionsFunc()
+			spy := cli.SpyProcInout()
+
+			// Act
+			opts, err := parseOptions(testCase.Args, spy.NewProcInout())
+
+			// Assert
+			if err == nil {
+				t.Log(opts)
+				t.Error("want not nil, got nil")
+			}
+		})
+	}
+}
